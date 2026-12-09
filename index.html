@@ -3,7 +3,49 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1b5e20" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Weight Calc" />
   <title>Kirana Weight & Price Calculator</title>
+
+  <!-- Inline Web App Manifest via Blob URL -->
+  <script>
+    (function setupManifest() {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+        <rect width="192" height="192" rx="36" fill="#1b5e20"/>
+        <circle cx="96" cy="96" r="58" fill="#ffffff"/>
+        <text x="96" y="114" font-size="64" font-weight="800" text-anchor="middle" fill="#1b5e20" font-family="Arial, sans-serif">₹</text>
+      </svg>`;
+      const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+
+      const manifest = {
+        name: 'Kirana Weight & Price Calculator',
+        short_name: 'Weight Calc',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        background_color: '#f4f6f9',
+        theme_color: '#1b5e20',
+        icons: [
+          {
+            src: iconUrl,
+            sizes: '192x192',
+            type: 'image/svg+xml',
+            purpose: 'any maskable'
+          }
+        ]
+      };
+
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const manifestUrl = URL.createObjectURL(blob);
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = manifestUrl;
+      document.head.appendChild(link);
+    })();
+  </script>
+
   <style>
     :root {
       --bg: #f4f6f9;
@@ -154,7 +196,7 @@
 
   <header>
     <h1>Weight & Price Calc</h1>
-    <span>Offline Ready</span>
+    <span id="statusBadge">Offline Ready</span>
   </header>
 
   <!-- Mode Switch -->
@@ -351,6 +393,35 @@
         `;
         list.appendChild(row);
       });
+    }
+
+    // Register Service Worker from a Blob URL for PWA installability & offline caching
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      const swCode = `
+        const CACHE_NAME = 'weight-calc-v1';
+        self.addEventListener('install', event => {
+          event.waitUntil(
+            caches.open(CACHE_NAME).then(cache => cache.addAll(['./']))
+          );
+          self.skipWaiting();
+        });
+        self.addEventListener('activate', event => {
+          event.waitUntil(
+            caches.keys().then(keys =>
+              Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+            )
+          );
+          self.clients.claim();
+        });
+        self.addEventListener('fetch', event => {
+          event.respondWith(
+            caches.match(event.request).then(cached => cached || fetch(event.request))
+          );
+        });
+      `;
+      const swBlob = new Blob([swCode], { type: 'application/javascript' });
+      const swUrl = URL.createObjectURL(swBlob);
+      navigator.serviceWorker.register(swUrl).catch(() => {});
     }
 
     renderItems();
